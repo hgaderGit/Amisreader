@@ -92,6 +92,8 @@ sensor:
       name: "Amis Power Last Quarter Hour"
     power_max_month:
       name: "Amis Power Max Month"
+    power_max_month_time:
+      name: "Amis Power Max Month Time"
 
     # Zählerzeit aus dem Telegramm
     date_time:

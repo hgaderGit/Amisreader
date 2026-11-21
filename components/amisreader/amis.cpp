@@ -20,6 +20,20 @@ static const uint32_t FRAME_TIMEOUT_MS = 200;
 // Groesster moeglicher M-Bus Langframe: 255 Nutzbytes + 6 Bytes Rahmen
 static const size_t MAX_FRAME_SIZE = 261;
 
+// Formatiert eine Unix-Zeit als Zählerzeit "JJJJ-MM-TT hh:mm:ss". Die Zeitzone ist dieselbe, mit der die Zählerzeit
+// im Telegramm in Unix-Zeit umgerechnet wurde (siehe setup()). Ohne Zeitpunkt wird "-" geliefert.
+static std::string format_meter_time(int64_t epoch) {
+  if (epoch <= 0)
+    return "-";
+  const time_t t = (time_t) epoch;
+  struct tm tm_local;
+  localtime_r(&t, &tm_local);
+  char buf[24];
+  snprintf(buf, sizeof(buf), "%04d-%02d-%02d %02d:%02d:%02d", tm_local.tm_year + 1900, tm_local.tm_mon + 1,
+           tm_local.tm_mday, tm_local.tm_hour, tm_local.tm_min, tm_local.tm_sec);
+  return std::string(buf);
+}
+
 void Amis::setup() {
   static char tz_string[] = "TZ=CET-1CEST,M3.5.0,M10.5.0/3"; /* Österreich */
 
@@ -59,6 +73,7 @@ void Amis::dump_config() {
   LOG_SENSOR("  ", "Power Last Quarter Hour", this->power_last_quarter_hour_sensor_);
   LOG_SENSOR("  ", "Power Max Month", this->power_max_month_sensor_);
   LOG_TEXT_SENSOR("  ", "Date Time", this->date_time_sensor_);
+  LOG_TEXT_SENSOR("  ", "Power Max Month Time", this->power_max_month_time_sensor_);
 }
 
 void Amis::loop() {
@@ -229,6 +244,8 @@ void Amis::publish_sensors_() {
   if (this->qh_.max_known() && ((this->quarter_changed_ & QuarterHour::CHANGED_MAX) || !this->max_published_)) {
     if (this->power_max_month_sensor_ != nullptr)
       this->power_max_month_sensor_->publish_state(this->qh_.max_w());
+    if (this->power_max_month_time_sensor_ != nullptr)
+      this->power_max_month_time_sensor_->publish_state(format_meter_time(this->qh_.max_end_epoch()));
     this->max_published_ = true;
   }
 

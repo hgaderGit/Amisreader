@@ -25,7 +25,6 @@ Amis = amis_ns.class_("Amis", cg.Component, uart.UARTDevice)
 
 CONF_AES_KEY = "aes_key"
 CONF_MQTT_JSON_TOPIC = "mqtt_json_topic"
-CONF_DATE_TIME = "date_time"
 
 
 def aes_key(value):
@@ -95,13 +94,20 @@ SENSORS = {
     "power_max_month": _power(),  # Monatsmaximum (1-0:1.6.0)
 }
 
+# Text-Sensoren. Der Setter in C++ heisst ebenfalls set_<schluessel>_sensor().
+TEXT_SENSORS = {
+    "date_time": text_sensor.text_sensor_schema(),  # Zaehlerzeit aus dem Telegramm
+    # Zaehlerzeit am Ende der Viertelstunde, in der das Monatsmaximum entstand
+    "power_max_month_time": text_sensor.text_sensor_schema(),
+}
+
 CONFIG_SCHEMA = cv.All(
     cv.Schema(
         {
             cv.GenerateID(): cv.declare_id(Amis),
             cv.Required(CONF_AES_KEY): aes_key,
             cv.Optional(CONF_MQTT_JSON_TOPIC): cv.publish_topic,
-            cv.Optional(CONF_DATE_TIME): text_sensor.text_sensor_schema(),
+            **{cv.Optional(key): schema for key, schema in TEXT_SENSORS.items()},
             **{cv.Optional(key): schema for key, schema in SENSORS.items()},
         }
     )
@@ -139,7 +145,8 @@ async def to_code(config):
             sens = await sensor.new_sensor(config[key])
             cg.add(getattr(var, f"set_{key}_sensor")(sens))
 
-    # Zaehlerzeit als Text-Sensor
-    if CONF_DATE_TIME in config:
-        sens = await text_sensor.new_text_sensor(config[CONF_DATE_TIME])
-        cg.add(var.set_date_time_sensor(sens))
+    # Text-Sensoren (Zaehlerzeit, Zeitpunkt des Monatsmaximums)
+    for key in TEXT_SENSORS:
+        if key in config:
+            sens = await text_sensor.new_text_sensor(config[key])
+            cg.add(getattr(var, f"set_{key}_sensor")(sens))

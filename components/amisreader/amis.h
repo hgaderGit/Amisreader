@@ -48,6 +48,9 @@ class Amis : public Component, public uart::UARTDevice {
   //  Zaehlerzeit aus dem Telegramm
   void set_date_time_sensor(text_sensor::TextSensor *s) { this->date_time_sensor_ = s; }
 
+  //  Zeitpunkt des Monatsmaximums (Zaehlerzeit am Ende der Viertelstunde)
+  void set_power_max_month_time_sensor(text_sensor::TextSensor *s) { this->power_max_month_time_sensor_ = s; }
+
  protected:
   void process_rx_();
   void handle_frame_(size_t frame_size);
@@ -88,6 +91,7 @@ class Amis : public Component, public uart::UARTDevice {
   sensor::Sensor *power_last_quarter_hour_sensor_{nullptr};
   sensor::Sensor *power_max_month_sensor_{nullptr};
   text_sensor::TextSensor *date_time_sensor_{nullptr};
+  text_sensor::TextSensor *power_max_month_time_sensor_{nullptr};
 };
 
 }  // namespace amis

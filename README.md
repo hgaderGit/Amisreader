@@ -4,7 +4,12 @@ ESPHome-Komponente speziell für den **Siemens TD-3511 AMIS Smart Meter** des Ne
 Sie ersetzt meine ursprüngliche Lösung auf Raspberry-Pi-Basis und lässt sich in Home Assistant sowie in bestehende
 MQTT-Infrastrukturen einbinden.
 
-Hintergrund (Österreich / ElWG & SNE-G-V): Mit der Reform der Netzentgelte in Österreich (geregelt durch das ElWG und die Systemnutzungsentgelte-Grundsatzverordnung SNE-G-V der E-Control) wird zwischen 2027 und 2028 schrittweise ein Leistungspreis für Haushalte eingeführt. Bemessungsgrundlage für den monatlichen Leistungspreis ist der höchste durchschnittliche 15-Minuten-Leistungswert (Viertelstundenmaximum) eines Kalendermonats. Diese ESPHome-Komponente berechnet genau diese Intervalle lokal in Echtzeit, um Lastspitzen rechtzeitig zu erkennen und Verbraucher (wie Wallbox oder Wärmepumpe) im Smart Home gezielt zu steuern.
+Hintergrund (Österreich / ElWG & SNE-G-V): Mit der Reform der Netzentgelte in Österreich (geregelt durch das ElWG und die
+Systemnutzungsentgelte-Grundsatzverordnung SNE-G-V der E-Control) wird zwischen 2027 und 2028 schrittweise ein Leistungspreis
+für Haushalte eingeführt. Bemessungsgrundlage für den monatlichen Leistungspreis ist der höchste durchschnittliche
+15-Minuten-Leistungswert (Viertelstundenmaximum) eines Kalendermonats. Diese ESPHome-Komponente berechnet genau diese
+Intervalle lokal in Echtzeit, um Lastspitzen rechtzeitig zu erkennen und Verbraucher (wie Wallbox oder Wärmepumpe) im Smart
+Home gezielt zu steuern.
 
 > **Hinweis:** Dies ist ein privates Hobbyprojekt und **keine offizielle Lösung** des Netzbetreibers oder des
 > Zähler-Herstellers. Nutzung, Nachbau und der Anschluss an den Zähler erfolgen **auf eigene Verantwortung**.
@@ -17,9 +22,9 @@ Hintergrund (Österreich / ElWG & SNE-G-V): Mit der Reform der Netzentgelte in �
 - **Telegrammprüfung:** Rahmenformat, M-Bus-Prüfsumme und Datenlänge werden geprüft. Defekte Telegramme oder ein
   falscher Schlüssel führen zu einer Log-Meldung, aber nie zu falschen oder alten Werten in Home Assistant.
 - **Home Assistant API:** Leistung Wirk +/-/Saldo, Blindleistung +/-, Energie Wirk +/-, Blindenergie +/-, Inkasso-Energie.
-- **Viertelstunden-Maximum (berechnet):** Leistung der laufenden und der letzten Viertelstunde sowie das Monatsmaximum, berechnet
-  aus dem Zählerstand und der Zählerzeit. Das Maximum bleibt auch nach einem Neustart erhalten. Siehe
-  [Viertelstunden-Maximum](#viertelstunden-maximum-berechnet).
+- **Viertelstunden-Maximum (berechnet):** Leistung der laufenden und der letzten Viertelstunde sowie das Monatsmaximum mit
+  Zeitpunkt, berechnet aus dem Zählerstand und der Zählerzeit. Das Maximum bleibt auch nach einem Neustart erhalten.
+  Siehe [Viertelstunden-Maximum](#viertelstunden-maximum-berechnet).
 - **Zählerzeit:** Der Sensor `date_time` zeigt die Uhrzeit des Zählers aus dem M-Bus-Telegramm.
 - **MQTT (optional, auch ohne Home Assistant):** JSON im Format des „Österreichs Energie (SMA-Adapter)“, damit bestehende
   Datenbank-Historien (InfluxDB/Grafana/Home Assistant) unterbrechungsfrei weitergeführt werden können.
@@ -132,6 +137,8 @@ sensor:
       name: "Amis Power Last Quarter Hour"
     power_max_month:
       name: "Amis Power Max Month"
+    power_max_month_time:
+      name: "Amis Power Max Month Time"
 
     # Zählerzeit aus dem Telegramm
     date_time:
@@ -144,7 +151,7 @@ sensor:
 | :--- | :---: | :--- |
 | `aes_key` | ja | AES-128-Key des Zählers, genau 32 Hex-Zeichen |
 | `mqtt_json_topic` | nein | MQTT-Topic für das JSON (Standard: `amisreader/json_sma`) |
-| `power` | nein | **berechnet:** Wirkleistung gesamt (A+ − A−),  W (1-0:15.7.0) |
+| `power` | nein | **berechnet:** Wirkleistung gesamt (A+ − A−), W (1-0:15.7.0) |
 | `power_forward` / `power_reverse` | nein | Wirkleistung Bezug / Lieferung, W (1-0:1.7.0 / 1-0:2.7.0) |
 | `reactive_power_import` / `reactive_power_export` | nein | Blindleistung +/-, var (1-0:3.7.0 / 1-0:4.7.0) |
 | `energy_forward` / `energy_reverse` | nein | Wirkenergie Bezug / Lieferung, kWh (1-0:1.8.0 / 1-0:2.8.0) |
@@ -153,6 +160,7 @@ sensor:
 | `power_quarter_hour` | nein | **berechnet:** Leistung der laufenden Viertelstunde, W (1-0:1.4.0) |
 | `power_last_quarter_hour` | nein | **berechnet:** Leistung der letzten Viertelstunde, W (1-0:1.5.0) |
 | `power_max_month` | nein | **berechnet:** Monatsmaximum der Viertelstunden-Leistung, W (1-0:1.6.0) |
+| `power_max_month_time` | nein | **berechnet:** Zeitpunkt des Monatsmaximums als Text, `JJJJ-MM-TT hh:mm:ss` (Zählerzeit am Ende der Viertelstunde) |
 | `date_time` | nein | Zählerzeit aus dem Telegramm als Text, `JJJJ-MM-TT hh:mm:ss` |
 
 Alle Sensoren sind normale ESPHome-Sensoren und unterstützen z. B. `filters:`. Da der Zähler jede Sekunde sendet, kann
@@ -234,6 +242,15 @@ Messperioden zu denen des Zählers passen (die Abrechnung gilt nach Zählerzeit)
 | `power_max_month` | 1-0:1.6.0 | Ende der Viertelstunde des Maximums | Monatsmaximum. Der Zeitstempel ist die Zählerzeit am Ende der Viertelstunde, in der das Maximum entstand. |
 
 Die `time`-Werte im JSON sind wie bei allen anderen Einträgen Unix-Zeit der Zählerzeit.
+
+**Zeitpunkt des Monatsmaximums (`power_max_month_time`)**
+
+Der Text-Sensor zeigt dieselbe Zeit wie `time` bei `1-0:1.6.0`, aber lesbar als Zählerzeit, z. B. `2026-11-20 18:30:00`. Das ist
+das **Ende** der Viertelstunde, in der das Maximum entstand, die Viertelstunde lief hier also von 18:15 bis 18:30. Er wird
+zusammen mit `power_max_month` gemeldet, also bei einem neuen Maximum, beim Monatswechsel und einmal nach dem Start. Solange
+im laufenden Monat noch keine Viertelstunde abgeschlossen wurde, steht `-` darin. Steht dort z. B. `2026-12-01 00:00:00`,
+gehörte die Viertelstunde 23:45 bis 00:00 noch zum alten Monat. Dieser Endwert bleibt nur einen Moment sichtbar, danach folgt
+der Monatswechsel.
 
 **Verhalten im Betrieb**
 
