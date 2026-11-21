@@ -28,7 +28,7 @@ static std::string format_meter_time(int64_t epoch) {
   const time_t t = (time_t) epoch;
   struct tm tm_local;
   localtime_r(&t, &tm_local);
-  char buf[24];
+  char buf[80];
   snprintf(buf, sizeof(buf), "%04d-%02d-%02d %02d:%02d:%02d", tm_local.tm_year + 1900, tm_local.tm_mon + 1,
            tm_local.tm_mday, tm_local.tm_hour, tm_local.tm_min, tm_local.tm_sec);
   return std::string(buf);
