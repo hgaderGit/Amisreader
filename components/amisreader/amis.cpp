@@ -99,6 +99,7 @@ void Amis::loop() {
 
 // Sucht im Empfangspuffer nach vollstaendigen, gueltigen Telegrammen.
 void Amis::process_rx_() {
+  char hex_buf[256];
   while (!this->rx_buffer_.empty()) {
     const uint8_t first = this->rx_buffer_[0];
 
@@ -114,7 +115,7 @@ void Amis::process_rx_() {
         return;
       if (this->rx_buffer_[1] == 0x40 && this->rx_buffer_[2] == 0xF0 && this->rx_buffer_[3] == 0x30 &&
           this->rx_buffer_[4] == 0x16) {
-        ESP_LOGV(TAG, "<== %s", format_hex_pretty_to(this->rx_buffer_.data(), 5).c_str());
+        ESP_LOGV(TAG, "<== %s", format_hex_pretty_to(hex_buf, sizeof(hex_buf), this->rx_buffer_.data(), 5).c_str());
         ESP_LOGV(TAG, "==> ACK 0xE5");
         this->write_byte(0xE5);
         this->flush();  // Sofort senden!
@@ -156,7 +157,8 @@ void Amis::process_rx_() {
 
 void Amis::handle_frame_(size_t frame_size) {
   (void) frame_size;  // nur fuer das Verbose-Log
-  ESP_LOGV(TAG, "<== %s", format_hex_pretty_to(this->rx_buffer_.data(), frame_size).c_str());
+  char hex_buf[256];
+  ESP_LOGV(TAG, "<== %s", format_hex_pretty_to(hex_buf, sizeof(hex_buf), this->rx_buffer_.data(), frame_size).c_str());
   this->write_byte(0xE5);
   this->flush();  // Sofort senden!
   ESP_LOGV(TAG, "==> ACK 0xE5");
@@ -185,11 +187,11 @@ void Amis::handle_frame_(size_t frame_size) {
     ESP_LOGD(TAG, "storage: 0x%02x", this->pAmis_->unknown.mbus.storage);
   }
 
-  ESP_LOGVV(TAG, "iv: %s", format_hex_pretty_to(this->pAmis_->device.iv, 16).c_str());
+  ESP_LOGVV(TAG, "iv: %s", format_hex_pretty_to(hex_buf, sizeof(hex_buf), this->pAmis_->device.iv, 16).c_str());
   ESP_LOGVV(TAG, "DataSize: %d  Configuration: 0x%02x", this->pAmis_->device.dataSizeAes,
             this->pAmis_->device.configuration);
   ESP_LOGV(TAG, "decoded: %s",
-           format_hex_pretty_to((uint8_t *) this->pAmis_->device.decodedData, this->pAmis_->device.dataSizeAes, ' ')
+           format_hex_pretty_to(hex_buf, sizeof(hex_buf), (uint8_t *) this->pAmis_->device.decodedData, this->pAmis_->device.dataSizeAes, ' ')
                .c_str());
   ESP_LOGV(TAG, "Handled Mbus DIF/VIF: %d", this->pAmis_->countHandled);
 
