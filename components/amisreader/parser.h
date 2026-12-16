@@ -11,8 +11,15 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <time.h>
-#include "mbedtls/esp_config.h"
+#include <esp_idf_version.h>
+/* ESP-IDF 6 bringt Mbed TLS 4 ohne die alte AES-API, dort laeuft AES ueber PSA Crypto */
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
+#define AMIS_USE_PSA	1
+#include <psa/crypto.h>
+#else
+#define AMIS_USE_PSA	0
 #include "mbedtls/aes.h"
+#endif
 #include "parserTypes.h"
 
 #define AES_KEYLEN	16
@@ -31,7 +38,11 @@ typedef enum
 
 typedef struct
 {
+#if AMIS_USE_PSA
+	psa_key_id_t		aesKeyId;
+#else
 	mbedtls_aes_context aesContext;
+#endif
 	uint8_t        		decodedData[256];
 	char				output[1536];
 	uint32_t       		dataSize;

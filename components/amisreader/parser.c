@@ -443,15 +443,52 @@ static void AmisParseMBus(void)
 }
 
 
+/* AES-128-CBC ohne Padding; len ist ein Vielfaches von 16, pIn und pOut ueberlappen nicht */
+static int AmisDecrypt(Device *pDev, uint8_t *pIv, const uint8_t *pIn, uint8_t *pOut, size_t len)
+{
+#if AMIS_USE_PSA
+	psa_cipher_operation_t op = PSA_CIPHER_OPERATION_INIT;
+	size_t outLen = 0, finLen = 0;
+	int ok;
+
+	ok = psa_cipher_decrypt_setup(&op, pDev->aesKeyId, PSA_ALG_CBC_NO_PADDING) == PSA_SUCCESS
+	  && psa_cipher_set_iv(&op, pIv, AES_KEYLEN) == PSA_SUCCESS
+	  && psa_cipher_update(&op, pIn, len, pOut, len, &outLen) == PSA_SUCCESS
+	  && psa_cipher_finish(&op, pOut + outLen, len - outLen, &finLen) == PSA_SUCCESS;
+
+	psa_cipher_abort(&op);
+	return ok && (outLen + finLen == len);
+#else
+	return mbedtls_aes_crypt_cbc(&pDev->aesContext, MBEDTLS_AES_DECRYPT, len, pIv, pIn, pOut) == 0;
+#endif
+}
+
 AmisDevice* AmisInitDevice(const uint8_t *pAesKey)
 {
 	AmisDevice* pDevice = &deviceAmis;
 
-	if (deviceInitialized) mbedtls_aes_free(&pDevice->device.aesContext);
+	if (deviceInitialized)
+	{
+#if AMIS_USE_PSA
+		psa_destroy_key(pDevice->device.aesKeyId);
+#else
+		mbedtls_aes_free(&pDevice->device.aesContext);
+#endif
+	}
 
 	memset(&deviceAmis, 0x00, sizeof(deviceAmis));
+#if AMIS_USE_PSA
+	psa_key_attributes_t attr = PSA_KEY_ATTRIBUTES_INIT;
+	psa_set_key_type(&attr, PSA_KEY_TYPE_AES);
+	psa_set_key_bits(&attr, 128);
+	psa_set_key_usage_flags(&attr, PSA_KEY_USAGE_DECRYPT);
+	psa_set_key_algorithm(&attr, PSA_ALG_CBC_NO_PADDING);
+	/* Schlaegt der Import fehl, meldet AmisParseTelegram spaeter AMIS_ERR_DECRYPT */
+	psa_import_key(&attr, pAesKey, AES_KEYLEN, &pDevice->device.aesKeyId);
+#else
 	mbedtls_aes_init(&pDevice->device.aesContext);
 	mbedtls_aes_setkey_dec(&pDevice->device.aesContext, pAesKey, 128);
+#endif
 	deviceInitialized = 1;
 	return(&deviceAmis);
 }
@@ -543,11 +580,14 @@ AmisResult AmisParseTelegram(const uint8_t *pBuffer, int len)
 	pData = &pBuffer[sizeof(telegram)];
 
 	memset(pDevice->device.decodedData, 0x00, sizeof(pDevice->device.decodedData));
-	memcpy(pDevice->device.decodedData, pData, dataSize);
 
-	if (configuration != 0x00)
+	if (configuration == 0x00)
 	{
-		mbedtls_aes_crypt_cbc(&pDevice->device.aesContext, MBEDTLS_AES_DECRYPT, dataSize, iv, pDevice->device.decodedData, pDevice->device.decodedData);
+		memcpy(pDevice->device.decodedData, pData, dataSize);
+	}
+	else if (!AmisDecrypt(&pDevice->device, iv, pData, pDevice->device.decodedData, dataSize))
+	{
+		return AMIS_ERR_DECRYPT;
 	}
 
 	if (pDevice->device.decodedData[0] != 0x2F || pDevice->device.decodedData[1] != 0x2F)
