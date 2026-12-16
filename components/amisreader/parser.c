@@ -381,7 +381,6 @@ static void AmisParseRecords(void)
 		if (dif == 0x2F)
 		{
 			/* Idle filler (not to be interpreted), following byte = DIF of next record */
-			index++;
 			continue;
 		}
 
